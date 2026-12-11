@@ -71,7 +71,14 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
       });
     },{rootMargin:'100px 0px',threshold:0.15})
     : null;
-  portfolioVideos.forEach(video=>{\n    video.muted = true;\n    video.defaultMuted = true;\n    video.playsInline = true;\n    video.preload = 'none';\n    if(videoObserver) videoObserver.observe(video);\n    else playPortfolioVideo(video);\n  });
+  portfolioVideos.forEach(video=>{
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.preload = 'none';
+    if(videoObserver) videoObserver.observe(video);
+    else playPortfolioVideo(video);
+  });
   let selectedCompany = document.querySelector('.chip.active')?.dataset.filter;
   let searchTerm = '';
   const applyCompanyFilter = company=>{
