@@ -23,19 +23,39 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
   };
   const playPortfolioVideo = video=>{
     if(video.closest('.card').classList.contains('hidden')) return;
-    // Video Rosejas berukuran besar: jangan autoplay atau unduh sebelum diminta.
+    // Rosejas dimulai saat disentuh agar lima file besar tidak diunduh sekaligus.
     if(video.closest('.card').dataset.company==='rosejas-cosmetic-indonesia' && !video.dataset.userRequested) return;
     loadPortfolioVideo(video);
     video.muted = true;
     const playPromise = video.play();
     if(playPromise && typeof playPromise.catch === 'function'){
       playPromise.catch(()=>{
-        // Jika autoplay dibatasi browser/perangkat, tampilkan kontrol manual.
         video.controls = true;
         video.closest('.card')?.classList.add('video-needs-interaction');
       });
     }
   };
+  const startVideoByUser = video=>{
+    if(!video) return;
+    video.dataset.userRequested = 'true';
+    loadPortfolioVideo(video);
+    video.controls = true;
+    video.muted = true;
+    video.play().catch(error=>{
+      video.controls = true;
+      video.closest('.card')?.classList.add('video-needs-interaction');
+      console.error('Video portofolio gagal diputar:',error);
+    });
+  };
+  // Semua video dapat dimulai dengan mengetuk area videonya, termasuk landscape.
+  portfolioVideos.forEach(video=>{
+    video.addEventListener('click',()=>startVideoByUser(video));
+    video.addEventListener('error',()=>{
+      video.controls = true;
+      video.closest('.card')?.classList.add('video-needs-interaction');
+      console.error('Sumber video gagal dimuat:',video.currentSrc || video.querySelector('source')?.src);
+    });
+  });
   document.querySelectorAll('.card .play').forEach(button=>{
     const video = button.closest('.card').querySelector('video');
     if(!video) return;
@@ -50,16 +70,8 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     video.addEventListener('ended',syncPlaybackState);
     syncPlaybackState();
     button.addEventListener('click',()=>{
-      video.dataset.userRequested = 'true';
-      loadPortfolioVideo(video);
-      video.controls = true;
-      if(video.paused){
-        video.play().catch(error=>{
-          console.error('Video portofolio gagal diputar:',error);
-        });
-      }else{
-        video.pause();
-      }
+      if(video.paused) startVideoByUser(video);
+      else video.pause();
     });
   });
   const videoObserver = 'IntersectionObserver' in window
