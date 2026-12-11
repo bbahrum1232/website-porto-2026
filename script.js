@@ -83,7 +83,7 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
       card.classList.toggle('hidden',!isVisible);
       if(!isVisible) card.querySelector('video')?.pause();
       else if(!videoObserver){
-        const video = card.querySelector('video[data-src]');
+        const video = card.querySelector('video');
         if(video) loadPortfolioVideo(video);
       }
       if(isVisible) visibleCards++; 
