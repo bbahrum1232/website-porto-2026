@@ -23,6 +23,8 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
   };
   const playPortfolioVideo = video=>{
     if(video.closest('.card').classList.contains('hidden')) return;
+    // Video Rosejas berukuran besar: jangan autoplay atau unduh sebelum diminta.
+    if(video.closest('.card').dataset.company==='rosejas-cosmetic-indonesia' && !video.dataset.userRequested) return;
     loadPortfolioVideo(video);
     video.muted = true;
     const playPromise = video.play();
@@ -48,6 +50,7 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     video.addEventListener('ended',syncPlaybackState);
     syncPlaybackState();
     button.addEventListener('click',()=>{
+      video.dataset.userRequested = 'true';
       loadPortfolioVideo(video);
       video.controls = true;
       if(video.paused){
