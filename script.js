@@ -9,12 +9,30 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
   const cards = document.querySelectorAll('.card');
   const emptyProject = document.querySelector('.empty-project');
   const projectSearch = document.getElementById('projectSearch');
-  const portfolioVideos = document.querySelectorAll('.card video[data-src]');
+  // Video portofolio: muat hanya saat mendekati viewport, lalu coba autoplay
+  // dalam keadaan muted agar kompatibel dengan kebijakan autoplay browser.
+  const portfolioVideos = document.querySelectorAll('.card video');
   const loadPortfolioVideo = video=>{
     if(video.dataset.loaded) return;
-    video.src = video.dataset.src;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
     video.dataset.loaded = 'true';
     video.load();
+  };
+  const playPortfolioVideo = video=>{
+    if(video.closest('.card').classList.contains('hidden')) return;
+    loadPortfolioVideo(video);
+    video.muted = true;
+    const playPromise = video.play();
+    if(playPromise && typeof playPromise.catch === 'function'){
+      playPromise.catch(()=>{
+        // Jika autoplay dibatasi browser/perangkat, tampilkan kontrol manual.
+        video.controls = true;
+        video.closest('.card')?.classList.add('video-needs-interaction');
+      });
+    }
   };
   document.querySelectorAll('.card .play').forEach(button=>{
     const video = button.closest('.card').querySelector('video');
@@ -46,14 +64,14 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
       entries.forEach(entry=>{
         const video = entry.target;
         if(entry.isIntersecting && !video.closest('.card').classList.contains('hidden')){
-          loadPortfolioVideo(video);
+          playPortfolioVideo(video);
         }else{
           video.pause();
         }
       });
-    },{rootMargin:'120px 0px',threshold:0.01})
+    },{rootMargin:'100px 0px',threshold:0.15})
     : null;
-  portfolioVideos.forEach(video=>videoObserver?.observe(video));
+  portfolioVideos.forEach(video=>{\n    video.muted = true;\n    video.defaultMuted = true;\n    video.playsInline = true;\n    video.preload = 'none';\n    if(videoObserver) videoObserver.observe(video);\n    else playPortfolioVideo(video);\n  });
   let selectedCompany = document.querySelector('.chip.active')?.dataset.filter;
   let searchTerm = '';
   const applyCompanyFilter = company=>{
