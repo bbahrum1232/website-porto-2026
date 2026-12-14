@@ -23,8 +23,8 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
   };
   const playPortfolioVideo = video=>{
     if(video.closest('.card').classList.contains('hidden')) return;
-    // Rosejas dimulai saat disentuh agar lima file besar tidak diunduh sekaligus.
-    if(video.closest('.card').dataset.company==='rosejas-cosmetic-indonesia' && !video.dataset.userRequested) return;
+    // Semua video portofolio, termasuk Rosejas, boleh autoplay saat terlihat.
+    // Tetap lazy-load agar video di luar layar tidak langsung diunduh.
     loadPortfolioVideo(video);
     video.muted = true;
     const playPromise = video.play();
@@ -78,7 +78,9 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     ? new IntersectionObserver(entries=>{
       entries.forEach(entry=>{
         const video = entry.target;
-        if(entry.isIntersecting && !video.closest('.card').classList.contains('hidden')){
+        const shouldPlay = entry.isIntersecting && !video.closest('.card').classList.contains('hidden');
+        video.dataset.inView = String(shouldPlay);
+        if(shouldPlay){
           playPortfolioVideo(video);
         }else{
           video.pause();
@@ -93,6 +95,16 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     video.preload = 'none';
     if(videoObserver) videoObserver.observe(video);
     else playPortfolioVideo(video);
+  });
+  // Browser dapat menangguhkan media ketika tab/aplikasi berada di latar belakang.
+  // Coba lanjutkan lagi video yang masih terlihat saat halaman aktif kembali.
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState!=='visible') return;
+    portfolioVideos.forEach(video=>{
+      if(video.dataset.inView==='true' && !video.closest('.card').classList.contains('hidden')){
+        playPortfolioVideo(video);
+      }
+    });
   });
   let selectedCompany = document.querySelector('.chip.active')?.dataset.filter;
   let searchTerm = '';
