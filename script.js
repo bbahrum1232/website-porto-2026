@@ -9,51 +9,74 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
   const cards = document.querySelectorAll('.card');
   const emptyProject = document.querySelector('.empty-project');
   const projectSearch = document.getElementById('projectSearch');
-  // Video portofolio: muat hanya saat mendekati viewport, lalu coba autoplay
-  // dalam keadaan muted agar kompatibel dengan kebijakan autoplay browser.
+  // Video portofolio: muat saat terlihat, tunggu frame pertama, baru jalankan autoplay.
   const portfolioVideos = document.querySelectorAll('.card video');
   const loadPortfolioVideo = video=>{
-    if(video.dataset.loaded) return;
     video.muted = true;
     video.defaultMuted = true;
     video.playsInline = true;
-    video.preload = 'auto';
+    video.setAttribute('muted','');
+    video.setAttribute('playsinline','');
+    if(video.dataset.loaded) return;
+    video.preload = 'metadata';
     video.dataset.loaded = 'true';
     video.load();
   };
-  const playPortfolioVideo = video=>{
-    if(video.closest('.card').classList.contains('hidden')) return;
-    // Semua video portofolio, termasuk Rosejas, boleh autoplay saat terlihat.
-    // Tetap lazy-load agar video di luar layar tidak langsung diunduh.
+  const showVideoFallback = video=>{
+    video.controls = true;
+    video.closest('.card')?.classList.add('video-needs-interaction');
+  };
+  const requestVideoPlayback = (video, userInitiated=false)=>{
+    if(!video || video.closest('.card')?.classList.contains('hidden')) return;
+    if(userInitiated){
+      video.dataset.userRequested = 'true';
+      video.controls = true;
+    }else{
+      video.muted = true;
+      video.defaultMuted = true;
+      video.controls = false;
+    }
     loadPortfolioVideo(video);
-    video.muted = true;
-    const playPromise = video.play();
-    if(playPromise && typeof playPromise.catch === 'function'){
-      playPromise.catch(()=>{
-        video.controls = true;
-        video.closest('.card')?.classList.add('video-needs-interaction');
+    // Jangan memanggil play() sebelum browser memiliki data/frame video.
+    if(video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA){
+      if(video.dataset.waitingForFrame === 'true') return;
+      video.dataset.waitingForFrame = 'true';
+      const ready = ()=>{
+        video.removeEventListener('loadeddata',ready);
+        video.removeEventListener('canplay',ready);
+        video.dataset.waitingForFrame = 'false';
+        if(userInitiated || (video.dataset.inView === 'true' && !video.closest('.card')?.classList.contains('hidden'))){
+          requestVideoPlayback(video,userInitiated);
+        }
+      };
+      video.addEventListener('loadeddata',ready,{once:true});
+      video.addEventListener('canplay',ready,{once:true});
+      return;
+    }
+    const result = video.play();
+    if(result && typeof result.catch === 'function'){
+      result.catch(error=>{
+        showVideoFallback(video);
+        console.warn('Autoplay video tidak diizinkan atau sumber gagal diputar:',video.currentSrc || video.querySelector('source')?.src,error);
       });
     }
   };
-  const startVideoByUser = video=>{
-    if(!video) return;
-    video.dataset.userRequested = 'true';
-    loadPortfolioVideo(video);
-    video.controls = true;
-    video.muted = true;
-    video.play().catch(error=>{
-      video.controls = true;
-      video.closest('.card')?.classList.add('video-needs-interaction');
-      console.error('Video portofolio gagal diputar:',error);
-    });
-  };
-  // Semua video dapat dimulai dengan mengetuk area videonya, termasuk landscape.
   portfolioVideos.forEach(video=>{
-    video.addEventListener('click',()=>startVideoByUser(video));
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.setAttribute('muted','');
+    video.setAttribute('playsinline','');
+    video.preload = 'none';
+    video.addEventListener('click',()=>requestVideoPlayback(video,true));
+    video.addEventListener('loadeddata',()=>{
+      if(video.dataset.inView === 'true' && !video.closest('.card')?.classList.contains('hidden')){
+        requestVideoPlayback(video);
+      }
+    });
     video.addEventListener('error',()=>{
-      video.controls = true;
-      video.closest('.card')?.classList.add('video-needs-interaction');
-      console.error('Sumber video gagal dimuat:',video.currentSrc || video.querySelector('source')?.src);
+      showVideoFallback(video);
+      console.error('Video portofolio gagal dimuat:',video.currentSrc || video.querySelector('source')?.src,video.error?.code);
     });
   });
   document.querySelectorAll('.card .play').forEach(button=>{
@@ -69,8 +92,10 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     video.addEventListener('pause',syncPlaybackState);
     video.addEventListener('ended',syncPlaybackState);
     syncPlaybackState();
-    button.addEventListener('click',()=>{
-      if(video.paused) startVideoByUser(video);
+    button.addEventListener('click',event=>{
+      event.preventDefault();
+      event.stopPropagation();
+      if(video.paused) requestVideoPlayback(video,true);
       else video.pause();
     });
   });
@@ -78,31 +103,25 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     ? new IntersectionObserver(entries=>{
       entries.forEach(entry=>{
         const video = entry.target;
-        const shouldPlay = entry.isIntersecting && !video.closest('.card').classList.contains('hidden');
-        video.dataset.inView = String(shouldPlay);
-        if(shouldPlay){
-          playPortfolioVideo(video);
-        }else{
-          video.pause();
-        }
+        const inView = entry.isIntersecting && !video.closest('.card').classList.contains('hidden');
+        video.dataset.inView = String(inView);
+        if(inView) requestVideoPlayback(video);
+        else video.pause();
       });
-    },{rootMargin:'100px 0px',threshold:0.15})
+    },{rootMargin:'180px 0px',threshold:0.1})
     : null;
   portfolioVideos.forEach(video=>{
-    video.muted = true;
-    video.defaultMuted = true;
-    video.playsInline = true;
-    video.preload = 'none';
     if(videoObserver) videoObserver.observe(video);
-    else playPortfolioVideo(video);
+    else{
+      video.dataset.inView = 'true';
+      requestVideoPlayback(video);
+    }
   });
-  // Browser dapat menangguhkan media ketika tab/aplikasi berada di latar belakang.
-  // Coba lanjutkan lagi video yang masih terlihat saat halaman aktif kembali.
   document.addEventListener('visibilitychange',()=>{
-    if(document.visibilityState!=='visible') return;
+    if(document.visibilityState !== 'visible') return;
     portfolioVideos.forEach(video=>{
-      if(video.dataset.inView==='true' && !video.closest('.card').classList.contains('hidden')){
-        playPortfolioVideo(video);
+      if(video.dataset.inView === 'true' && !video.closest('.card')?.classList.contains('hidden')){
+        requestVideoPlayback(video);
       }
     });
   });
