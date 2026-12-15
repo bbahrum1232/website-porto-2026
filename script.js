@@ -36,7 +36,7 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     } else {
       video.muted = true;
       video.defaultMuted = true;
-      video.controls = false;
+      video.controls = true;
     }
     loadPortfolioVideo(video);
     // Important: do not await loadeddata/canplay before calling play().
@@ -62,7 +62,10 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     video.playsInline = true;
     video.setAttribute('muted','');
     video.setAttribute('playsinline','');
-    video.preload = 'none';
+    video.preload = 'metadata';
+    video.controls = true;
+    video.autoplay = false;
+    video.removeAttribute('autoplay');
     video.addEventListener('error', () => {
       showVideoFallback(video);
       console.error('Portfolio video load error:', video.currentSrc || video.querySelector('source')?.src, video.error?.code);
@@ -74,10 +77,6 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     video.addEventListener('pause', () => {
       const button = video.closest('.card')?.querySelector('.play');
       if (button) button.dataset.playing = 'false';
-    });
-    video.addEventListener('click', () => {
-      if (video.paused) playPortfolioVideo(video, true);
-      else video.pause();
     });
   });
   document.querySelectorAll('.card .play').forEach(button => {
@@ -103,8 +102,7 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
           const video = entry.target;
           const inView = entry.isIntersecting && !video.closest('.card')?.classList.contains('hidden');
           video.dataset.inView = String(inView);
-          if (inView && !video.dataset.userRequested) playPortfolioVideo(video, false);
-          else if (!inView) video.pause();
+          if (!inView) video.pause();
         });
       }, { rootMargin: '80px 0px', threshold: 0.15 })
     : null;
@@ -112,16 +110,7 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     if (videoObserver) videoObserver.observe(video);
     else {
       video.dataset.inView = 'true';
-      playPortfolioVideo(video, false);
     }
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
-    portfolioVideos.forEach(video => {
-      if (video.dataset.inView === 'true' && !video.closest('.card')?.classList.contains('hidden')) {
-        playPortfolioVideo(video, false);
-      }
-    });
   });
   let selectedCompany = document.querySelector('.chip.active')?.dataset.filter;
   let searchTerm = '';
