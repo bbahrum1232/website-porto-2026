@@ -62,7 +62,8 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     video.playsInline = true;
     video.setAttribute('muted','');
     video.setAttribute('playsinline','');
-    video.preload = 'metadata';
+    // Defer network loading until the visitor explicitly starts this video.
+    video.preload = 'none';
     video.controls = true;
     video.autoplay = false;
     video.removeAttribute('autoplay');
