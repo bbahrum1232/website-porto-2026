@@ -63,15 +63,25 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     video.setAttribute('muted','');
     video.setAttribute('playsinline','');
     // Defer network loading until the visitor explicitly starts this video.
-    video.preload = 'none';
+    video.preload = 'metadata';
     video.controls = true;
     video.autoplay = false;
     video.removeAttribute('autoplay');
     video.addEventListener('error', () => {
       showVideoFallback(video);
+      const card = video.closest('.card');
+      let notice = card?.querySelector('.video-error-message');
+      if (card && !notice) {
+        notice = document.createElement('div');
+        notice.className = 'video-error-message';
+        notice.textContent = 'Video gagal dimuat. Periksa format MP4 (H.264) atau koneksi.';
+        card.appendChild(notice);
+      }
       console.error('Portfolio video load error:', video.currentSrc || video.querySelector('source')?.src, video.error?.code);
     });
     video.addEventListener('play', () => {
+      // Keep mobile playback lightweight: only one portfolio video plays at a time.
+      portfolioVideos.forEach(other => { if (other !== video) other.pause(); });
       const button = video.closest('.card')?.querySelector('.play');
       if (button) button.dataset.playing = 'true';
     });
