@@ -90,6 +90,13 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
       if (button) button.dataset.playing = 'false';
     });
   });
+  portfolioVideos.forEach(video => {
+    video.addEventListener('click', event => {
+      // Keep native media controls usable; tapping the video surface itself
+      // starts playback only when the video is currently paused.
+      if (video.paused && event.target === video) playPortfolioVideo(video, true);
+    });
+  });
   document.querySelectorAll('.card .play').forEach(button => {
     const video = button.closest('.card')?.querySelector('video');
     if (!video) return;
@@ -125,9 +132,7 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
             return area(bRect) - area(aRect);
           });
         const activeVideo = visibleVideos[0];
-        portfolioVideos.forEach(video => {
-          if (video !== activeVideo && !video.paused) video.pause();
-        });
+        // Do not pause a video the visitor has just started manually.
         if (activeVideo && activeVideo.paused) playPortfolioVideo(activeVideo, false);
       }, { rootMargin: '0px', threshold: [0, 0.15, 0.35, 0.6] })
     : null;
