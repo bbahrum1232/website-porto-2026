@@ -21,7 +21,7 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     if (!video.dataset.loaded) {
       video.dataset.loaded = 'true';
       video.preload = 'auto';
-      video.load();
+      // Let play() initiate loading; calling load() here can reset playback.
     }
   };
   const showVideoFallback = video => {
