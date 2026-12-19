@@ -62,11 +62,12 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     video.playsInline = true;
     video.setAttribute('muted','');
     video.setAttribute('playsinline','');
-    // Defer network loading until the visitor explicitly starts this video.
-    video.preload = 'metadata';
+    // Muted autoplay is allowed by most mobile and desktop browsers.
+    // Videos are loaded only when they approach the viewport.
+    video.preload = 'none';
     video.controls = true;
-    video.autoplay = false;
-    video.removeAttribute('autoplay');
+    video.autoplay = true;
+    video.setAttribute('autoplay','');
     video.addEventListener('error', () => {
       showVideoFallback(video);
       const card = video.closest('.card');
@@ -113,9 +114,10 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
           const video = entry.target;
           const inView = entry.isIntersecting && !video.closest('.card')?.classList.contains('hidden');
           video.dataset.inView = String(inView);
-          if (!inView) video.pause();
+          if (inView) playPortfolioVideo(video, false);
+          else video.pause();
         });
-      }, { rootMargin: '80px 0px', threshold: 0.15 })
+      }, { rootMargin: '0px', threshold: 0.35 })
     : null;
   portfolioVideos.forEach(video => {
     if (videoObserver) videoObserver.observe(video);
@@ -135,7 +137,7 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
       if(!isVisible) card.querySelector('video')?.pause();
       else if(!videoObserver){
         const video = card.querySelector('video');
-        if(video) loadPortfolioVideo(video);
+        if(video) playPortfolioVideo(video, false);
       }
       if(isVisible) visibleCards++; 
     });
