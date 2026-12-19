@@ -110,18 +110,32 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
   const videoObserver = 'IntersectionObserver' in window
     ? new IntersectionObserver(entries => {
         entries.forEach(entry => {
-          const video = entry.target;
-          const inView = entry.isIntersecting && !video.closest('.card')?.classList.contains('hidden');
-          video.dataset.inView = String(inView);
-          if (inView) playPortfolioVideo(video, false);
-          else video.pause();
+          entry.target.dataset.inView = String(entry.isIntersecting);
         });
-      }, { rootMargin: '0px', threshold: 0.35 })
+        // On mobile, play only the most visible video to avoid competing
+        // autoplay requests and excessive simultaneous media downloads.
+        const visibleVideos = portfolioVideos
+          .filter(video => video.dataset.inView === 'true' &&
+            !video.closest('.card')?.classList.contains('hidden'))
+          .sort((a, b) => {
+            const aRect = a.getBoundingClientRect();
+            const bRect = b.getBoundingClientRect();
+            const area = rect => Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0)) *
+              Math.max(0, Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0));
+            return area(bRect) - area(aRect);
+          });
+        const activeVideo = visibleVideos[0];
+        portfolioVideos.forEach(video => {
+          if (video !== activeVideo && !video.paused) video.pause();
+        });
+        if (activeVideo && activeVideo.paused) playPortfolioVideo(activeVideo, false);
+      }, { rootMargin: '0px', threshold: [0, 0.15, 0.35, 0.6] })
     : null;
   portfolioVideos.forEach(video => {
     if (videoObserver) videoObserver.observe(video);
     else {
       video.dataset.inView = 'true';
+      if (!video.closest('.card')?.classList.contains('hidden')) playPortfolioVideo(video, false);
     }
   });
   let selectedCompany = document.querySelector('.chip.active')?.dataset.filter;
