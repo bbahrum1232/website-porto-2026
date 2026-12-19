@@ -81,8 +81,7 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
       console.error('Portfolio video load error:', video.currentSrc || video.querySelector('source')?.src, video.error?.code);
     });
     video.addEventListener('play', () => {
-      // Keep mobile playback lightweight: only one portfolio video plays at a time.
-      portfolioVideos.forEach(other => { if (other !== video) other.pause(); });
+      // Allow every visible muted portfolio video to autoplay independently.
       const button = video.closest('.card')?.querySelector('.play');
       if (button) button.dataset.playing = 'true';
     });
@@ -132,7 +131,7 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
     let visibleCards = 0;
     cards.forEach(card=>{
       const searchableText = `${card.textContent} ${card.querySelector('img')?.alt || ''} ${card.dataset.cat || ''}`.toLowerCase();
-      const isVisible = card.dataset.company===company && searchableText.includes(searchTerm);
+      const isVisible = (company === "all" || card.dataset.company===company) && searchableText.includes(searchTerm);
       card.classList.toggle('hidden',!isVisible);
       if(!isVisible) card.querySelector('video')?.pause();
       else if(!videoObserver){
