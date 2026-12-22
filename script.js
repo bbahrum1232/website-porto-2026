@@ -78,6 +78,10 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
       console.error('Portfolio video load error:', video.currentSrc || video.querySelector('source')?.src, video.error?.code);
     });
     video.addEventListener('play', () => {
+      // Native controls must obey the same single-active-video rule.
+      portfolioVideos.forEach(other => {
+        if (other !== video) pausePortfolioVideo(other);
+      });
       const button = video.closest('.card')?.querySelector('.play');
       if (button) button.dataset.playing = 'true';
     });
@@ -139,6 +143,9 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
   portfolioVideos.forEach(video => {
     if (videoObserver) videoObserver.observe(video);
     else video.dataset.inView = 'false';
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) portfolioVideos.forEach(pausePortfolioVideo);
   });
   let selectedCompany = document.querySelector('.chip.active')?.dataset.filter;
   let searchTerm = '';
