@@ -9,38 +9,38 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
   const cards = document.querySelectorAll('.card');
   const emptyProject = document.querySelector('.empty-project');
   const projectSearch = document.getElementById('projectSearch');
-  // Video portfolio: call play() synchronously on the user's click so
-  // mobile browsers retain the user-activation permission.
+  // Portfolio videos: keep network and decoding work limited to the
+  // single most visible video. Off-screen and filtered videos are paused.
   const portfolioVideos = [...document.querySelectorAll('.card video')];
-  const loadPortfolioVideo = video => {
-    video.muted = true;
-    video.defaultMuted = true;
-    video.playsInline = true;
-    video.setAttribute('muted','');
-    video.setAttribute('playsinline','');
-    if (!video.dataset.loaded) {
-      video.dataset.loaded = 'true';
-      video.preload = 'auto';
-      // Let play() initiate loading; calling load() here can reset playback.
-    }
-  };
   const showVideoFallback = video => {
     video.controls = true;
     video.closest('.card')?.classList.add('video-needs-interaction');
   };
+  const loadPortfolioVideo = video => {
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.setAttribute('muted', '');
+    video.setAttribute('playsinline', '');
+    if (!video.dataset.loaded) {
+      video.dataset.loaded = 'true';
+      video.preload = 'auto';
+      // Source loading starts only when the video is selected for playback.
+      video.load();
+    }
+  };
+  const pausePortfolioVideo = video => {
+    if (!video.paused) video.pause();
+  };
   const playPortfolioVideo = (video, fromUser = false) => {
     if (!video || video.closest('.card')?.classList.contains('hidden')) return;
-    if (fromUser) {
-      video.dataset.userRequested = 'true';
-      video.controls = true;
-    } else {
-      video.muted = true;
-      video.defaultMuted = true;
-      video.controls = true;
-    }
+    portfolioVideos.forEach(other => {
+      if (other !== video) pausePortfolioVideo(other);
+    });
+    video.muted = !fromUser || video.muted;
+    video.defaultMuted = video.muted;
+    video.controls = true;
     loadPortfolioVideo(video);
-    // Important: do not await loadeddata/canplay before calling play().
-    // Calling play() now preserves the click's user activation on iOS/Android.
     let playPromise;
     try {
       playPromise = video.play();
@@ -56,18 +56,15 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
       });
     }
   };
+
   portfolioVideos.forEach(video => {
     video.muted = true;
     video.defaultMuted = true;
     video.playsInline = true;
-    video.setAttribute('muted','');
-    video.setAttribute('playsinline','');
-    // Muted autoplay is allowed by most mobile and desktop browsers.
-    // Videos are loaded only when they approach the viewport.
     video.preload = 'none';
+    video.autoplay = false;
+    video.removeAttribute('autoplay');
     video.controls = true;
-    video.autoplay = true;
-    video.setAttribute('autoplay','');
     video.addEventListener('error', () => {
       showVideoFallback(video);
       const card = video.closest('.card');
@@ -81,7 +78,10 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
       console.error('Portfolio video load error:', video.currentSrc || video.querySelector('source')?.src, video.error?.code);
     });
     video.addEventListener('play', () => {
-      // Allow every visible muted portfolio video to autoplay independently.
+      // Native controls must obey the same single-active-video rule.
+      portfolioVideos.forEach(other => {
+        if (other !== video) pausePortfolioVideo(other);
+      });
       const button = video.closest('.card')?.querySelector('.play');
       if (button) button.dataset.playing = 'true';
     });
@@ -89,20 +89,17 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
       const button = video.closest('.card')?.querySelector('.play');
       if (button) button.dataset.playing = 'false';
     });
-  });
-  portfolioVideos.forEach(video => {
     video.addEventListener('click', event => {
-      // Keep native media controls usable; tapping the video surface itself
-      // starts playback only when the video is currently paused.
       if (video.paused && event.target === video) playPortfolioVideo(video, true);
     });
   });
+
   document.querySelectorAll('.card .play').forEach(button => {
     const video = button.closest('.card')?.querySelector('video');
     if (!video) return;
-    button.setAttribute('role','button');
-    button.setAttribute('tabindex','0');
-    button.setAttribute('aria-label','Putar video');
+    button.setAttribute('role', 'button');
+    button.setAttribute('tabindex', '0');
+    button.setAttribute('aria-label', 'Putar video');
     const toggle = event => {
       event.preventDefault();
       event.stopPropagation();
@@ -114,34 +111,41 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
       if (event.key === 'Enter' || event.key === ' ') toggle(event);
     });
   });
+
+  const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const videoObserver = 'IntersectionObserver' in window
     ? new IntersectionObserver(entries => {
         entries.forEach(entry => {
           entry.target.dataset.inView = String(entry.isIntersecting);
+          if (!entry.isIntersecting) pausePortfolioVideo(entry.target);
         });
-        // On mobile, play only the most visible video to avoid competing
-        // autoplay requests and excessive simultaneous media downloads.
+        if (prefersReducedMotion) return;
         const visibleVideos = portfolioVideos
           .filter(video => video.dataset.inView === 'true' &&
             !video.closest('.card')?.classList.contains('hidden'))
           .sort((a, b) => {
-            const aRect = a.getBoundingClientRect();
-            const bRect = b.getBoundingClientRect();
-            const area = rect => Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0)) *
-              Math.max(0, Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0));
-            return area(bRect) - area(aRect);
+            const visibleArea = video => {
+              const rect = video.getBoundingClientRect();
+              const width = Math.max(0, Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0));
+              const height = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0));
+              return width * height;
+            };
+            return visibleArea(b) - visibleArea(a);
           });
         const activeVideo = visibleVideos[0];
-        // Do not pause a video the visitor has just started manually.
+        portfolioVideos.forEach(video => {
+          if (video !== activeVideo) pausePortfolioVideo(video);
+        });
         if (activeVideo && activeVideo.paused) playPortfolioVideo(activeVideo, false);
       }, { rootMargin: '0px', threshold: [0, 0.15, 0.35, 0.6] })
     : null;
+
   portfolioVideos.forEach(video => {
     if (videoObserver) videoObserver.observe(video);
-    else {
-      video.dataset.inView = 'true';
-      if (!video.closest('.card')?.classList.contains('hidden')) playPortfolioVideo(video, false);
-    }
+    else video.dataset.inView = 'false';
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) portfolioVideos.forEach(pausePortfolioVideo);
   });
   let selectedCompany = document.querySelector('.chip.active')?.dataset.filter;
   let searchTerm = '';
@@ -153,10 +157,6 @@ if(currentUrl.searchParams.get('utm_source')==='chatgpt.com'){
       const isVisible = (company === "all" || card.dataset.company===company) && searchableText.includes(searchTerm);
       card.classList.toggle('hidden',!isVisible);
       if(!isVisible) card.querySelector('video')?.pause();
-      else if(!videoObserver){
-        const video = card.querySelector('video');
-        if(video) playPortfolioVideo(video, false);
-      }
       if(isVisible) visibleCards++; 
     });
     if(emptyProject){
